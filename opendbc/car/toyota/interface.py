@@ -131,7 +131,7 @@ class CarInterface(CarInterfaceBase):
       else:
         ret.flags |= ToyotaFlags.PRIUS_LEGACY_LONG.value
         ret.longitudinalTuning.kiBP = [0.]
-        ret.longitudinalTuning.kiV = [1.2]
+        ret.longitudinalTuning.kiV = [0.5]
 
     ret.autoResumeSng = ret.openpilotLongitudinalControl
 
