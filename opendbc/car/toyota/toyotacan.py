@@ -112,71 +112,44 @@ def create_fcw_command(packer, fcw):
   return packer.make_can_msg("PCS_HUD", 0, values)
 
 
-def create_ui_command(packer, steer, chime, left_line, right_line, left_lane_depart, right_lane_depart, enabled, stock_lkas_hud,
-                      *, prius_stock_lda=False, supplementary_beep=False, supplementary_repeat=False, supplementary_lda_level=None):
+def create_ui_command(packer, steer, chime, enabled, stock_lkas_hud,
+                      beep, repeat, lda_level):
   values = {
-    "TWO_BEEPS": chime,
-    "LDA_ALERT": steer,
-    "RIGHT_LINE": 3 if right_lane_depart else 1 if right_line else 2,
-    "LEFT_LINE": 3 if left_lane_depart else 1 if left_line else 2,
+    "TWO_BEEPS": beep,
+    "LDA_ALERT": lda_level,
     "BARRIERS": 1 if enabled else 0,
+    "TAKE_CONTROL": repeat,
 
     # static signals
     "SET_ME_X02": 2,
     "SET_ME_X01": 1,
-    "LKAS_STATUS": 1,
-    "REPEATED_BEEPS": 0,
-    "LANE_SWAY_FLD": 7,
-    "LANE_SWAY_BUZZER": 0,
-    "LANE_SWAY_WARNING": 0,
-    "LDA_FRONT_CAMERA_BLOCKED": 0,
-    "TAKE_CONTROL": 0,
-    "LANE_SWAY_SENSITIVITY": 2,
-    "LANE_SWAY_TOGGLE": 1,
-    "LDA_ON_MESSAGE": 0,
-    "LDA_MESSAGES": 0,
-    "LDA_SA_TOGGLE": 1,
-    "LDA_SENSITIVITY": 2,
-    "LDA_UNAVAILABLE": 0,
-    "LDA_MALFUNCTION": 0,
-    "LDA_UNAVAILABLE_QUIET": 0,
-    "ADJUSTING_CAMERA": 0,
-    "LDW_EXIST": 1,
   }
 
   # lane sway functionality
   # not all cars have LKAS_HUD — update with camera values if available
   if len(stock_lkas_hud):
     values.update({s: stock_lkas_hud[s] for s in [
+      "RIGHT_LINE",
+      "LEFT_LINE",
       "LANE_SWAY_FLD",
       "LANE_SWAY_BUZZER",
       "LANE_SWAY_WARNING",
       "LANE_SWAY_SENSITIVITY",
       "LANE_SWAY_TOGGLE",
+      "LKAS_STATUS",
+      "REPEATED_BEEPS",
+      "LDA_FRONT_CAMERA_BLOCKED",
+      "TAKE_CONTROL",
+      "LDA_ON_MESSAGE",
+      "LDA_MESSAGES",
+      "LDA_SA_TOGGLE",
+      "LDA_SENSITIVITY",
+      "LDA_UNAVAILABLE",
+      "LDA_MALFUNCTION",
+      "LDA_UNAVAILABLE_QUIET",
+      "ADJUSTING_CAMERA",
+      "LDW_EXIST",
     ]})
-
-  if prius_stock_lda:
-    # Keep factory LDA settings and indications alongside openpilot warnings.
-    # Do not overwrite an openpilot warning or suppress a camera warning.
-    for signal in ("LDA_SA_TOGGLE", "LDA_SENSITIVITY", "LDW_EXIST", "LKAS_STATUS", "SET_ME_X01", "SET_ME_X02"):
-      if signal in stock_lkas_hud:
-        values[signal] = stock_lkas_hud[signal]
-    for signal in ("LDA_FRONT_CAMERA_BLOCKED", "LDA_MALFUNCTION", "LDA_UNAVAILABLE",
-                   "LDA_UNAVAILABLE_QUIET", "ADJUSTING_CAMERA", "TAKE_CONTROL", "LDA_ON_MESSAGE", "LDA_MESSAGES"):
-      if stock_lkas_hud.get(signal, 0):
-        values[signal] = stock_lkas_hud[signal]
-    if not values["LDA_ALERT"]:
-      values["LDA_ALERT"] = stock_lkas_hud.get("LDA_ALERT", 0)
-    for signal in ("LEFT_LINE", "RIGHT_LINE"):
-      if stock_lkas_hud.get(signal) == 3:
-        values[signal] = 3
-    values["TWO_BEEPS"] = bool(values["TWO_BEEPS"] or stock_lkas_hud.get("TWO_BEEPS", 0) or supplementary_beep)
-    values["REPEATED_BEEPS"] = bool(values["REPEATED_BEEPS"] or stock_lkas_hud.get("REPEATED_BEEPS", 0)
-                                    or supplementary_repeat)
-    if supplementary_lda_level is not None:
-      # Do not overwrite a more urgent factory warning or stock LDW.
-      values["LDA_ALERT"] = max(int(values["LDA_ALERT"]), int(stock_lkas_hud.get("LDA_ALERT", 0)),
-                                supplementary_lda_level)
 
   return packer.make_can_msg("LKAS_HUD", 0, values)
 

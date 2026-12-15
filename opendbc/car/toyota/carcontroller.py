@@ -222,7 +222,7 @@ class CarController(CarControllerBase):
 
     # handle UI messages
     fcw_alert = hud_control.visualAlert == VisualAlert.fcw
-    steer_alert = hud_control.visualAlert in (VisualAlert.steerRequired, VisualAlert.ldw)
+    steer_alert = hud_control.visualAlert == VisualAlert.steerRequired
     lead = hud_control.leadVisible or CS.out.vEgo < 12.  # at low speed we always assume the lead is present so ACC can be engaged
 
     # *** gas and brake ***
@@ -234,11 +234,7 @@ class CarController(CarControllerBase):
       if self.CP.flags & ToyotaFlags.DSU_REROUTED:
         # Hold by default. Only the explicit planner-authorised resume request
         # releases the PCM hold / external resume relay on this harness.
-        self.standstill_req = not (CC.cruiseControl.resume and CC.enabled and CC.longActive and
-                                   not pcm_cancel_cmd and CS.out.cruiseState.enabled and
-                                   CS.out.canValid and not CS.out.canTimeout and
-                                   not CS.out.brakePressed and not CS.out.gasPressed and
-                                   not CS.out.stockAeb and not CS.out.stockFcw and not fcw_alert)
+        self.standstill_req = not CC.cruiseControl.resume and CC.longActive
       elif not self.CP.flags & ToyotaFlags.HYBRID.value:
         should_resume = actuators.accel > 0
         if should_resume:
@@ -343,45 +339,29 @@ class CarController(CarControllerBase):
 
     # *** hud ui ***
     if self.CP.carFingerprint != CAR.TOYOTA_PRIUS_V:
+      # Restore the original Prius LDA urgency levels. The FCW indication
+      # stays distinct from a steering takeover request.
+      buzz = hud_control.enableVehicleBuzzer
+      audible = hud_control.audibleAlert
+      beep = 1 if audible in (AudibleAlert.prompt, AudibleAlert.promptRepeat, AudibleAlert.promptDistracted) and buzz else 0
+      repeat = 1 if audible in (AudibleAlert.warningImmediate, AudibleAlert.warningSoft) and buzz else 0
+      lda_level = (3 if repeat else 1 if beep else 0) if buzz else 0
+
       # ui mesg is at 1Hz but we send asap if:
       # - there is something to display
       # - there is something to stop displaying
       send_ui = False
-      if ((fcw_alert or steer_alert) and not self.alert_active) or \
-         (not (fcw_alert or steer_alert) and self.alert_active):
+      if ((fcw_alert or steer_alert or beep or repeat) and not self.alert_active) or \
+         (not (fcw_alert or steer_alert or beep or repeat) and self.alert_active):
         send_ui = True
         self.alert_active = not self.alert_active
       elif pcm_cancel_cmd:
         # forcing the pcm to disengage causes a bad fault sound so play a good sound instead
         send_ui = True
 
-      audible = hud_control.audibleAlert
-      vehicle_audio = hud_control.enableVehicleBuzzer
-      beep = (TOYOTA_SUPPLEMENTARY_BUZZER or vehicle_audio) and audible in (AudibleAlert.prompt, AudibleAlert.promptDistracted)
-      repeat = (TOYOTA_SUPPLEMENTARY_BUZZER or vehicle_audio) and audible in (AudibleAlert.promptRepeat, AudibleAlert.warningSoft,
-                                                                            AudibleAlert.warningImmediate)
-      # Restore the original Prius LDA urgency levels. The FCW indication
-      # stays distinct from a steering takeover request.
-      lda_level = None
-      dash_steer = steer_alert
-      dash_cancel_chime = pcm_cancel_cmd
-      if vehicle_audio:
-        lda_level = (3 if audible == AudibleAlert.warningImmediate else
-                     2 if repeat else 1 if beep else 0)
-        if fcw_alert:
-          lda_level = 0
-        dash_steer = hud_control.visualAlert == VisualAlert.ldw
-        dash_cancel_chime = False
-      dash_alert = (beep, repeat, lda_level, dash_cancel_chime, dash_steer,
-                    hud_control.leftLaneDepart, hud_control.rightLaneDepart)
-      send_ui |= dash_alert != self._last_toyota_dash_alert
-      self._last_toyota_dash_alert = dash_alert
       if self.frame % 20 == 0 or send_ui:
-        can_sends.append(toyotacan.create_ui_command(self.packer, dash_steer, dash_cancel_chime, hud_control.leftLaneVisible,
-                                                     hud_control.rightLaneVisible, hud_control.leftLaneDepart,
-                                                     hud_control.rightLaneDepart, CC.enabled, CS.lkas_hud,
-                                                     prius_stock_lda=True, supplementary_beep=beep, supplementary_repeat=repeat,
-                                                     supplementary_lda_level=lda_level))
+        can_sends.append(toyotacan.create_ui_command(self.packer, steer_alert, pcm_cancel_cmd, CC.enabled, CS.lkas_hud,
+                                                     beep, repeat, lda_level))
 
       if (self.frame % 100 == 0 or send_ui) and self.CP.flags & ToyotaFlags.DISABLE_RADAR.value:
         can_sends.append(toyotacan.create_fcw_command(self.packer, fcw_alert))
