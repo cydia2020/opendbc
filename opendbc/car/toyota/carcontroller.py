@@ -92,8 +92,6 @@ class CarController(CarControllerBase):
     # Toyota inner integrator or add pitch compensation on top of the PCM force.
     self.long_pid.reset()
     active = CC.longActive and not pcm_cancel_cmd and CS.out.canValid
-    if not active:
-      self.prohibit_neg_calculation = True
 
     force = CS.out.pcmNeutralForce
     force_valid = CS.out.pcmNeutralForceValid and math.isfinite(force) and CS.out.canValid
@@ -101,20 +99,14 @@ class CarController(CarControllerBase):
     # during an inactive cycle. A valid zero is different from missing data.
     neutral_accel = force / PRIUS_LEGACY_MASS_KG if force_valid else 0.0
     force_valid = force_valid and math.isfinite(neutral_accel)
-    threshold = np.interp(CS.out.vEgo, PRIUS_COMP_THRESHOLD_BP, PRIUS_COMP_THRESHOLD_V)
-    if force_valid and neutral_accel > threshold:
-      self.prohibit_neg_calculation = False
 
     request = CC.actuators.accel
     if not active or not math.isfinite(request):
-      self.pcm_accel_compensation = 0.0
       self.prius_accel_net = 0.0
       return 0.0, 0.0
     request = float(np.clip(request, self.params.ACCEL_MIN, self.params.ACCEL_MAX))
 
-    use_comp = (force_valid and not self.prohibit_neg_calculation and request > 0.0 and not CS.out.cruiseState.standstill)
-    self.pcm_accel_compensation = neutral_accel if use_comp else 0.0
-    candidate = request + self.pcm_accel_compensation
+    candidate = request + neutral_accel
     if request > 0.0:
       # Cap positive output growth on each channel using the upstream increment.
       # Do not let the compensation reverse the sign or delay a braking request.
