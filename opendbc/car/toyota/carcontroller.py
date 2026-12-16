@@ -112,14 +112,7 @@ class CarController(CarControllerBase):
       return 0.0, 0.0
     request = float(np.clip(request, self.params.ACCEL_MIN, self.params.ACCEL_MAX))
 
-    # Never add positive propulsion while braking, stopping or responding to
-    # a collision warning. Keep negative requests intact and braking permitted.
-    inhibit_positive = (stopping or CS.out.brakePressed or CS.out.gasPressed or
-                        CS.out.stockAeb or CS.out.stockFcw or fcw_alert)
-    if inhibit_positive:
-      request = min(request, 0.0)
-    use_comp = (force_valid and not self.prohibit_neg_calculation and request > 0.0 and
-                not CS.out.cruiseState.standstill and not inhibit_positive)
+    use_comp = (force_valid and not self.prohibit_neg_calculation and request > 0.0 and not CS.out.cruiseState.standstill)
     self.pcm_accel_compensation = neutral_accel if use_comp else 0.0
     candidate = request + self.pcm_accel_compensation
     if request > 0.0:
