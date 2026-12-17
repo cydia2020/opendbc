@@ -75,9 +75,6 @@ class CarController(CarControllerBase):
 
     self.accel = 0
     self.prev_accel = 0
-    self.prohibit_neg_calculation = True
-    self.pcm_accel_compensation = 0.0
-    self.prius_accel_net = 0.0
     # *** end long control state ***
 
     self.packer = CANPacker(dbc_names[Bus.pt])
@@ -98,21 +95,13 @@ class CarController(CarControllerBase):
     # Preserve the legacy ordering: a valid sample may clear the latch even
     # during an inactive cycle. A valid zero is different from missing data.
     neutral_accel = force / PRIUS_LEGACY_MASS_KG if force_valid else 0.0
-    force_valid = force_valid and math.isfinite(neutral_accel)
 
     request = CC.actuators.accel
     if not active or not math.isfinite(request):
-      self.prius_accel_net = 0.0
       return 0.0, 0.0
     request = float(np.clip(request, self.params.ACCEL_MIN, self.params.ACCEL_MAX))
 
     candidate = request + neutral_accel
-    if request > 0.0:
-      # Cap positive output growth on each channel using the upstream increment.
-      # Do not let the compensation reverse the sign or delay a braking request.
-      candidate = min(max(0.0, candidate), max(0.0, self.accel) + ACCEL_WINDUP_LIMIT)
-      request = min(request, max(0.0, self.prius_accel_net) + ACCEL_WINDUP_LIMIT)
-    self.prius_accel_net = request
     return float(np.clip(candidate, self.params.ACCEL_MIN, self.params.ACCEL_MAX)), CC.actuators.accel
 
   def update(self, CC, CS, now_nanos):
@@ -241,9 +230,9 @@ class CarController(CarControllerBase):
           else:
             self.distance_button = 0
 
-        accel_net = None
+        accel_req = None
         if self.CP.flags & ToyotaFlags.PRIUS_LEGACY_LONG:
-          pcm_accel_cmd, accel_net = self._update_prius_long(CC, CS, stopping, fcw_alert, pcm_cancel_cmd)
+          pcm_accel_cmd, accel_req = self._update_prius_long(CC, CS, stopping, fcw_alert, pcm_cancel_cmd)
           self.permit_braking = True
           self.prev_accel = pcm_accel_cmd
         else:
@@ -305,7 +294,7 @@ class CarController(CarControllerBase):
 
         main_accel_cmd = 0. if self.CP.flags & ToyotaFlags.SECOC.value else pcm_accel_cmd
         can_sends.append(toyotacan.create_accel_command(self.packer, main_accel_cmd, pcm_cancel_cmd, self.permit_braking, self.standstill_req, lead,
-                                                        CS.acc_type, fcw_alert, self.distance_button, accel_net=accel_net))
+                                                        CS.acc_type, fcw_alert, self.distance_button, accel_req=accel_req))
         if self.CP.flags & ToyotaFlags.SECOC.value:
           acc_cmd_2 = toyotacan.create_accel_command_2(self.packer, pcm_accel_cmd)
           acc_cmd_2 = add_mac(self.secoc_key,
