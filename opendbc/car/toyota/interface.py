@@ -130,8 +130,8 @@ class CarInterface(CarInterfaceBase):
         carlog.warning("Prius legacy tune not enabled: required DBC signals missing")
       else:
         ret.flags |= ToyotaFlags.PRIUS_LEGACY_LONG.value
-        ret.longitudinalTuning.kiBP = [0.]
-        ret.longitudinalTuning.kiV = [1.]
+        ret.longitudinalTuning.kiBP = [0., 5.]
+        ret.longitudinalTuning.kiV = [1., 1.2]
 
     ret.autoResumeSng = ret.openpilotLongitudinalControl
 
