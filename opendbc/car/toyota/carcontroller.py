@@ -95,7 +95,7 @@ class CarController(CarControllerBase):
 
     request = CC.actuators.accel
     if not active or not math.isfinite(request):
-      return 0.0, 0.0
+      return 0.0, CS.out.aEgo
     request = float(np.clip(request, self.params.ACCEL_MIN, self.params.ACCEL_MAX))
 
     candidate = request + neutral_accel
