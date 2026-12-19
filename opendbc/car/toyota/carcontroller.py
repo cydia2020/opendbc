@@ -84,7 +84,7 @@ class CarController(CarControllerBase):
     self.secoc_acc_message_counter = 0
     self.secoc_prev_reset_counter = 0
 
-  def _update_prius_long(self, CC, CS, stopping, fcw_alert, pcm_cancel_cmd):
+  def _update_prius_long(self, CC, CS, pcm_cancel_cmd):
     # The integral feedback runs in LongControl for this tune. Do not run the
     # Toyota inner integrator or add pitch compensation on top of the PCM force.
     self.long_pid.reset()
@@ -232,8 +232,12 @@ class CarController(CarControllerBase):
 
         accel_req = None
         if self.CP.flags & ToyotaFlags.PRIUS_LEGACY_LONG:
-          pcm_accel_cmd, accel_req = self._update_prius_long(CC, CS, stopping, fcw_alert, pcm_cancel_cmd)
-          self.permit_braking = True
+          pcm_accel_cmd, accel_req = self._update_prius_long(CC, CS, pcm_cancel_cmd)
+          pcm_accel_cmd_min = min(pcm_accel_cmd, accel_req)
+          if pcm_accel_cmd_min < 0.2 or stopping or not CC.longActive:
+            self.permit_braking = True
+          elif pcm_accel_cmd_min > 0.3:
+            self.permit_braking = False
           self.prev_accel = pcm_accel_cmd
         else:
           # internal PCM gas command can get stuck unwinding from negative accel so we apply a generous rate limit
