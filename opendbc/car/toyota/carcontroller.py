@@ -28,9 +28,6 @@ ACCEL_PID_UNWIND = 0.03 * DT_CTRL * 3  # m/s^2 / frame
 
 MAX_PITCH_COMPENSATION = 1.5  # m/s^2
 
-# Historical PCM neutral-force latch threshold, in m/s and m/s^2.
-PRIUS_COMP_THRESHOLD_BP = [0., 20., 32.]
-PRIUS_COMP_THRESHOLD_V = [-0.2, -0.2, -0.05]
 
 # LKA limits
 # EPS faults if you apply torque while the steering rate is above 100 deg/s for too long
