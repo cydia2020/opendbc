@@ -230,7 +230,7 @@ class CarController(CarControllerBase):
           else:
             self.distance_button = 0
 
-        accel_req = None
+        accel_req = 0.
         if self.CP.flags & ToyotaFlags.PRIUS_LEGACY_LONG:
           pcm_accel_cmd, accel_req = self._update_prius_long(CC, CS, pcm_cancel_cmd)
           pcm_accel_cmd_min = min(pcm_accel_cmd, accel_req)
@@ -298,7 +298,7 @@ class CarController(CarControllerBase):
 
         main_accel_cmd = 0. if self.CP.flags & ToyotaFlags.SECOC.value else pcm_accel_cmd
         can_sends.append(toyotacan.create_accel_command(self.packer, main_accel_cmd, pcm_cancel_cmd, self.permit_braking, self.standstill_req, lead,
-                                                        CS.acc_type, fcw_alert, self.distance_button, accel_req=accel_req))
+                                                        CS.acc_type, fcw_alert, self.distance_button, accel_req))
         if self.CP.flags & ToyotaFlags.SECOC.value:
           acc_cmd_2 = toyotacan.create_accel_command_2(self.packer, pcm_accel_cmd)
           acc_cmd_2 = add_mac(self.secoc_key,
